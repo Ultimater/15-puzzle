@@ -1,18 +1,8 @@
-import { gunzipSync } from "node:zlib";
-import { readFileSync } from "node:fs";
 import { orderedGoal, replay } from "../verification/board.ts";
 import assert from "node:assert/strict";
 
-const seed = new URL("./packed80/routes.gz", import.meta.url);
 const opposite: Record<string, string> = { U: "D", D: "U", R: "L", L: "R" };
 const reflected: Record<string, string> = { U: "L", L: "U", D: "R", R: "D" };
-
-export function readSeed() {
-  const raw = gunzipSync(readFileSync(seed)).toString("ascii");
-  assert.match(raw, /^[URDL]+$/);
-  assert.equal(raw.length, 7805 * 80);
-  return raw.match(/.{80}/g)!;
-}
 
 function variants(path: string) {
   const mirror = [...path].map((move) => reflected[move]).join("");

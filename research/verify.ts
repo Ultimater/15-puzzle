@@ -1,7 +1,9 @@
+import { createHash } from "node:crypto";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { discover } from "./move-rewrites/discover.ts";
-import { readSeed, expand } from "./route-discovery/expand.ts";
+import { readRoutes } from "./route-discovery/read-routes.ts";
+import { expand } from "./route-discovery/expand.ts";
 import { references, type Witness } from "./diameter/references.ts";
 import { compileRoutes } from "../scripts/compile-routes.ts";
 import { redundantPaths } from "../scripts/verify-rewrites.ts";
@@ -26,8 +28,15 @@ const rows = references(seeds);
 assert.deepEqual(rows, read("verification/antipode_reference.tsv").split(/\r?\n/).sort());
 console.log(seeds.length, "witnesses replayed and", rows.length, "reference rows matched");
 
-const words = readSeed();
-assert.deepEqual(words, read("data/routes.txt").split(/\r?\n/));
+const words = readRoutes();
+// Check the original move stream regardless of operating system line endings.
+assert.equal(words.length, 7805);
+const fingerprint = createHash("sha256").update(words.join("")).digest("hex");
+assert.equal(
+  fingerprint,
+  "8aa9ec2716765a738a34a6c5296e4a5a2f3c8e3ad93c24c27f0712ab7afdc3e1",
+  "Historical route collection changed",
+);
 const { starts, suffixes, total } = expand(words);
 const cornerSeeds = seeds.filter(([blank]) => blank === 15).map(([, start]) => start);
 assert.deepEqual([...starts.keys()].sort(), cornerSeeds.sort());
@@ -36,7 +45,7 @@ assert.deepEqual(Object.fromEntries(suffixes), compileRoutes());
 for (const [start, path] of suffixes) assert.equal(replay(start, path), orderedGoal(15));
 console.log(
   words.length,
-  "seeds expanded to",
+  "representative paths expanded to",
   total,
   "paths from",
   starts.size,
