@@ -1,5 +1,7 @@
 # 15 Puzzle
 
+**[Play the live demo](https://www.ultimater.net/15-puzzle/)**
+
 A sliding puzzle that finds a shortest solution in the browser. Play by hand, ask for one line of help, or watch the solver reconstruct a route. Choose any of the 16 blank locations for the goal.
 
 The interface uses React and TypeScript. Two Web Workers handle solving and hints. All search runs on the player's device. Static hosting is enough.
