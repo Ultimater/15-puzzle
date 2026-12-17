@@ -6,7 +6,7 @@ The other recognizes a sequence of moves with a better equivalent.
 
 ## Run from the repository root
 
-Use Node 24.15 or newer in the 24.x line. The experiments run directly in
+Use Node 24.15 or newer in the 24.x line. The TypeScript experiments below run directly in
 Node and use the repository's existing TypeScript modules. No server, network
 access, or generated website is required.
 
@@ -26,6 +26,78 @@ Optional checks with Go 1.21+ and the project's installed TypeScript compiler:
 (cd research && go test ./...)
 ./node_modules/.bin/tsc -p research
 ~~~
+
+## Go engine
+
+The [solver](internal/search/search.go) uses iterative deepening A* with a
+walking-distance lower bound. It accepts any valid goal ordering. Use one
+hexadecimal character per square, in reading order. Zero is the blank.
+U, R, D and L describe the blank's movement.
+
+From the repository root, enter the Go module once. All commands in this
+block run inside that directory.
+
+```sh
+cd research
+go run ./cmd/solve --board 063427b85dcfa9e1
+go run ./cmd/solve --board 24c3a9d85e106f7b --goal 123456789abc0def --timeout 1m
+go run ./cmd/discover --board 123456789a0fdecb --depth 6
+go run ./cmd/verify --board 123456789abcde0f --route R
+go run ./cmd/verify
+go run ./cmd/benchmark --workers 8 --count 100 --slides 30 --seed 15
+go test ./...
+go test -race ./...
+go test -bench=. -benchmem ./...
+go vet ./...
+```
+
+### Why walking distance works
+
+Imagine the numbered tiles can rearrange freely within their current row.
+Only the number of tiles destined for each goal row matters. Moving a tile
+between rows still costs one slide and moves the blank the opposite way.
+[Build a table](internal/search/heuristic/table.go) by counting slides from
+the finished projection with breadth-first search. Repeat the idea for columns.
+
+A vertical slide changes only the row projection and a horizontal slide changes
+only the column projection. Their minimum costs add to a lower bound on the
+full puzzle. The solver increases that bound in steps of two because each
+move changes the blank's checkerboard color. It skips immediate reversals
+and branches whose lower bound exceeds the remaining budget. The first
+completed route is therefore shortest. A timeout returns an error.
+
+The tables are built lazily in memory, shared across workers and keyed by the
+goal blank's line. The solver reads no route files. Initial table construction
+can finish before cancellation is observed. Very hard scrambles can exceed
+the default 30-second budget. Use `--timeout 2m` for a longer run or Ctrl+C
+to cancel. That limit covers the batch as a whole for the benchmark command.
+
+### Three ways to check the answer
+
+1. [Discovery](internal/discovery/discover.go) independently builds exact
+   distances up to a selected radius (maximum 16). It streams every shortest
+   path for a start in that radius. It does not regenerate the historical
+   80-move collection.
+2. [Tests](internal/search/search_test.go) compare the solver with every
+   position within seven slides of a goal for each of the 16 blank locations.
+3. [Verification](cmd/verify/main.go) replays a supplied route or the expanded
+   archive. Replay proves a legal finish. It cannot exclude a shorter path.
+
+### Comparing the two engines
+
+Run `node research/benchmarks/cross-check.ts` from the repository root.
+Node invokes Go with one worker and a fixed seed. Both engines solve the
+same 101 positions without route lookups. Every output is replayed against a
+separate string model. The first case warms both engines. Only the next 100
+contribute to median and 95th-percentile timings. Process startup and compilation
+are excluded. Algorithm, implementation and runtime all differ, so these
+timings do not isolate the effect of language choice.
+
+The Go batch command includes cold table creation in its measurements.
+Workers solve different boards concurrently. Each writes to its own output
+slot, and a failure cancels the remaining queue. Use `--json` for individual
+results. A 30-slide scramble can have a shorter solution. Random walks do
+not sample all reachable positions uniformly.
 
 ## Where the data came from
 

@@ -1,5 +1,8 @@
 # 15 Puzzle
 
+[![Check puzzle](https://github.com/Ultimater/15-puzzle/actions/workflows/check.yml/badge.svg?branch=master)](https://github.com/Ultimater/15-puzzle/actions/workflows/check.yml)
+[![Puzzle research](https://github.com/Ultimater/15-puzzle/actions/workflows/research.yml/badge.svg?branch=master)](https://github.com/Ultimater/15-puzzle/actions/workflows/research.yml)
+
 **[Play the live demo](https://www.ultimater.net/15-puzzle/)**
 
 A sliding puzzle that finds a shortest solution in the browser. Play by hand, ask for one line of help, or watch the solver reconstruct a route. Choose any of the 16 blank locations for the goal.
@@ -32,6 +35,44 @@ Open [localhost:4173](http://localhost:4173). The development command builds onc
 | [interface](src/interface) | React components and styles |
 
 The [solver adapter](src/adapters/data/solver.ts) supplies an archive lookup and a table of redundant moves. The [independent search test](tests/search.test.ts) disables both and compares 414 positions with breadth-first search. [Architecture tests](tests/architecture.test.ts) check local dependencies and keep bit operations inside the compact data structures.
+
+## Research · Go and TypeScript
+
+The same puzzle has two independent solvers. The browser uses TypeScript and
+Web Workers. The [Go engine](research/internal/search/search.go) solves from
+the board alone, without looking up archived solutions. Both engines can
+return different moves for the same puzzle. The [comparison](research/benchmarks/cross-check.ts)
+replays both routes and checks that their lengths agree.
+
+**Try a position with two shortest solutions.** From the repository root,
+run the following with Go 1.21 or newer.
+
+```sh
+(cd research && go run ./cmd/discover)
+```
+
+Both `RDLURD` and `DRULDR` solve the example in six moves. The discovery
+tool finds them by walking outward from the goal, then following every
+path back that decreases the distance at each step.
+
+| Explore | What to look for |
+| --- | --- |
+| [Walking distance](research/internal/search/heuristic/walking.go) | How row and column projections give a lower bound without counting a move twice |
+| [Search](research/internal/search/traversal.go) | How repeated depth limits and pruning find an optimal route |
+| [Concurrent benchmarks](research/internal/batch/pool.go) | Bounded workers, cancellation and deterministic result ordering |
+| [Route verification](research/cmd/verify/main.go) | How 7,805 recorded paths expand into 31,220 legal routes |
+| [Research notes](research/README.md) | Data origins, reproducible experiments, benchmarks and limitations |
+
+```sh
+(cd research && go run ./cmd/solve --board 063427b85dcfa9e1)
+(cd research && go run ./cmd/benchmark --workers 8 --count 100)
+(cd research && go test ./...)
+node research/benchmarks/cross-check.ts
+```
+
+The [research workflow](.github/workflows/research.yml) runs independently
+of the website checks. **Deploy only `dist/`** after `npm run build`.
+The site requires no Go installation, backend service or research files.
 
 ## Read the code
 
