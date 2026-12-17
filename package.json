@@ -1,0 +1,33 @@
+{
+  "name": "fifteen-puzzle",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=24.15.0"
+  },
+  "scripts": {
+    "generate": "node scripts/generate.ts",
+    "typecheck": "npm run generate && tsc --noEmit",
+    "build": "npm run typecheck && node scripts/build.ts",
+    "dev": "npm run build && node scripts/serve.mjs",
+    "test:unit": "npm run generate && node --test tests/*.test.ts",
+    "test": "npm run build && node --test tests/*.test.ts tests/integration/*.mjs",
+    "format": "prettier --write src scripts tests"
+  },
+  "dependencies": {
+    "qrcode-generator": "^2.0.4",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  },
+  "devDependencies": {
+    "@types/node": "^24.19.5",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "esbuild": "0.28.2",
+    "jsdom": "31.3.0",
+    "prettier": "^3.6.2",
+    "typescript": "^5.9.3"
+  },
+  "description": "A browser-based 15 puzzle with an exact solver and staged hints."
+}
